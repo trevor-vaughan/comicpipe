@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.test-output/
+dist/
+build/
+.venv/
+.claude/handoff/
+.samples
+docs/superpowers/

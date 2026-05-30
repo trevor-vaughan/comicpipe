@@ -1,0 +1,41 @@
+name: comicpipe CLI end-to-end
+vars:
+  root: "../.."
+  workdir: "../../.test-output/e2e"
+testcases:
+  - name: build a synthetic webtoon library
+    steps:
+      - type: exec
+        script: |
+          rm -rf {{.workdir}}
+          mkdir -p {{.workdir}}/lib
+          python3 {{.root}}/tests/e2e/make_fixture.py {{.workdir}}/lib
+        assertions:
+          - result.code ShouldEqual 0
+
+  - name: run comicpipe over the library
+    steps:
+      - type: exec
+        script: comicpipe run {{.workdir}}/lib --work {{.workdir}}/work --out {{.workdir}}/out
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldContainSubstring demo_webtoon
+          - result.systemout ShouldContainSubstring ok
+
+  - name: outputs were produced
+    steps:
+      - type: exec
+        script: ls {{.workdir}}/out/demo_webtoon
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldContainSubstring demo_webtoon.acbf.zip
+          - result.systemout ShouldContainSubstring demo_webtoon.panels.cbz
+          - result.systemout ShouldContainSubstring manifest.json
+
+  - name: validate accepts the emitted output
+    steps:
+      - type: exec
+        script: comicpipe validate {{.workdir}}/out --mode llm
+        assertions:
+          - result.code ShouldEqual 0
+          - result.systemout ShouldContainSubstring "0 errors"

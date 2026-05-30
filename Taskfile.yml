@@ -1,0 +1,67 @@
+version: '3'
+
+vars:
+  TEST_DIR: '{{.TEST_DIR | default ".test-output"}}'
+
+tasks:
+  default:
+    silent: true
+    cmd: |
+      task --list 2>/dev/null
+
+  setup:
+    desc: Create or repair the uv-managed virtualenv and install all dependencies (incl. dev group)
+    run: once
+    cmds:
+      - uv sync
+
+  test:
+    desc: Run the unit test suite (MODE=human|llm)
+    deps: [setup]
+    vars:
+      MODE: '{{.MODE | default "human"}}'
+    cmds:
+      - mkdir -p {{.TEST_DIR}}
+      - '{{if eq .MODE "llm"}}uv run pytest -q --no-header tests/{{else}}uv run pytest -v tests/{{end}}'
+
+  lint:
+    desc: Type-check the package with mypy
+    deps: [setup]
+    cmds:
+      - uv run mypy
+
+  fmt:
+    desc: Format source and tests with ruff
+    deps: [setup]
+    cmds:
+      - uv run ruff format src tests
+
+  check:
+    desc: Run all quality gates (lint + test)
+    deps: [lint, test]
+
+  upgrade:
+    desc: Upgrade locked dependency versions to the newest allowed by pyproject.toml
+    cmds:
+      - uv lock --upgrade
+
+  e2e:
+    desc: Run the Venom end-to-end suite against the CLI
+    deps: [setup]
+    cmds:
+      - mkdir -p {{.TEST_DIR}}
+      - uv run venom run tests/e2e/run.venom.yml --output-dir {{.TEST_DIR}}
+
+  validate:
+    desc: Structurally validate an output directory (OUT=dir MODE=human|llm)
+    deps: [setup]
+    vars:
+      OUT: '{{.OUT | default "out"}}'
+      MODE: '{{.MODE | default "human"}}'
+    cmds:
+      - uv run comicpipe validate {{.OUT}} --mode {{.MODE}}
+
+  clean:
+    desc: Remove caches and test output
+    cmds:
+      - rm -rf {{.TEST_DIR}} .pytest_cache .mypy_cache .ruff_cache
